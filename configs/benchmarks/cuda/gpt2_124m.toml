@@ -1,4 +1,5 @@
-# First short CUDA run on a rented GPU. Override batch size from the CLI.
+# Prepared CUDA config. No measurement from this file is checked in.
+# Override batch size from the CLI when a GPU run is actually started.
 [model]
 vocab_size = 50257
 context_length = 1024

@@ -36,8 +36,8 @@ class ModelConfig:
         if self.d_model % self.num_heads != 0:
             raise ValueError("d_model must be divisible by num_heads")
 
-        if not 0 <= self.dropout < 1:
-            raise ValueError("dropout must be in the range [0, 1)")
+        if self.dropout != 0:
+            raise ValueError("dropout is not implemented; set it to 0")
 
         if self.attention_backend not in ("naive", "sdpa"):
             raise ValueError("attention_backend must be naive or sdpa")

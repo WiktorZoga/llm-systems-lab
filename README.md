@@ -17,15 +17,27 @@ Recently, I’ve got a Tenstorrent Wormhole 150d chip. Soon I will be running so
 GPT-2 import uses the same implementation with GPT-2 dimensions and pretrained weights;
 it is not a second independently implemented architecture.
 
+`dropout` is a config field only. Any value other than 0 is rejected. Attention and the MLP do not drop activations.
+
 ## Where things are
 
 ```text
-src/llm_systems_lab/   model, data and config code
-scripts/training/     train, overfit and plot training metrics
-scripts/inference/    generate text
-scripts/benchmarks/   measure time/memory and draw plots
-configs/              settings for training and benchmarks
-experiments/          saved results, notebooks and figures
+src/llm_systems_lab/models/gpt.py
+    GPT.forward            training forward; optional block activation checkpointing
+    GPT.forward_cached     prefill, then one new token using an explicit KV cache
+    MultiHeadSelfAttention naive causal mask, or SDPA
+scripts/training/train.py
+    gradient accumulation, AdamW, validation, checkpoints
+scripts/training/check_training_memory.py
+    saved-activation comparison for checkpointing and accumulation
+scripts/inference/generate.py
+configs/gpt_tiny_checkpointing.toml
+    short Shakespeare run used in experiments/05_training_memory
+experiments/01_depth_scaling/README.md
+experiments/02_memory_scaling/README.md
+experiments/03_attention/README.md
+experiments/04_kv_cache/README.md
+experiments/05_training_memory/README.md
 ```
 
 ## Try it
@@ -66,7 +78,9 @@ $$
 
 $V$: vocabulary, $D$: width, $C$: context limit, $L$: layers.
 Embedding and LM head share weights, so $VD$ is counted once.
-Tiny baseline: 6,862,464 parameters. GPT-2 reference: 124,439,808.
+The benchmark baseline (`configs/benchmarks/scaling/baseline.toml`, context 256) has 6,862,464 parameters. Depth-scaling JSON records that count.
+Shakespeare training uses context 128, so the same width and depth have 6,846,080 parameters.
+GPT-2 reference dimensions: 124,439,808.
 
 ## Compute model
 
@@ -90,13 +104,12 @@ $B$: batch size, $T$: sequence length. This counts the main matmuls, not
 softmax, normalization or loss. More FLOPs do not always mean more runtime.
 With our tiny model and large vocabulary, the LM head dominates this estimate.
 
-</details>
-
 ## Earlier explorations
 
-- [Depth scaling](experiments/01_depth_scaling/analysis.ipynb): L=1–16, predicted FLOPs vs measured time.
-- [Memory](experiments/02_memory_scaling/analysis.ipynb): doubling batch size or sequence length.
-- [Naive vs SDPA](experiments/03_attention/analysis.ipynb): time and memory, including longer sequences and forward with/without autograd.
+- [Depth scaling](experiments/01_depth_scaling/README.md): L=1–16, predicted FLOPs vs measured time.
+- [Memory](experiments/02_memory_scaling/README.md): doubling batch size or sequence length.
+- [Naive vs SDPA](experiments/03_attention/README.md): time and memory, including longer sequences, forward with and without autograd, and attention alone.
+- [KV cache](experiments/04_kv_cache/README.md): correctness checks and decode timing. No consistent speedup on this tiny model.
 - [Training memory](experiments/05_training_memory/README.md): checkpointing stores less backward state; numerical checks and a short real training run.
 - `scripts/benchmarks/roofline.py`: small GEMM and copy measurements for a hardware reference.
 
@@ -111,7 +124,7 @@ reached validation loss 5.99 but generated repeated newlines.
 
 ## Not measured yet
 
-CUDA benchmark/profiler scripts are prepared, but there are no CUDA results.
+`configs/benchmarks/cuda/gpt2_124m.toml` and `scripts/benchmarks/run_cuda_block_profile.sh` are prepared CUDA entry points. No file under `experiments/` is a CUDA result.
 Fixed-capacity caches and further architectures are future work.
 There are no Tenstorrent results in this repo; hardware-specific work stays separate.
 

@@ -10,6 +10,7 @@ from torch.utils.data import DataLoader
 from llm_systems_lab.config import load_experiment_config
 from llm_systems_lab.data.dataloader import InfiniteDataLoader
 from llm_systems_lab.data.dataset import TextDataset
+from llm_systems_lab.device import synchronize
 from llm_systems_lab.models.gpt import GPT
 from llm_systems_lab.run_output import create_run_directory, save_checkpoint
 
@@ -62,8 +63,7 @@ def main(args):
 
     for step in range(config.train.max_steps):
 
-        if device == "mps":
-            torch.mps.synchronize()
+        synchronize(torch.device(device))
 
         step_start = time.perf_counter()
 
@@ -90,8 +90,7 @@ def main(args):
         optimizer.step()
         train_loss = torch.stack(micro_losses).sum().item()
 
-        if device == "mps":
-            torch.mps.synchronize()
+        synchronize(torch.device(device))
 
         dt = time.perf_counter() - step_start
         tokens_per_second = tokens_per_step / dt
